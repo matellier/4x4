@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>4x4 Workout</title>
+<style>
+  body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#111;color:#fff;text-align:center;transition:background .3s}
+  main{max-width:430px;margin:auto;padding:16px}
+  body.low{background:#12427a} body.in{background:#14602c} body.high{background:#8a1f1f}
+  #phase{font-size:28px;font-weight:700}
+  #hr{font-size:130px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  #time{font-size:72px;font-variant-numeric:tabular-nums}
+  #advice,#target{font-size:22px}
+  button{font-size:20px;padding:16px;margin:5px 0;width:100%;border:0;border-radius:12px;background:#eee;color:#111}
+  button:disabled{opacity:.4}
+  .row{display:flex;gap:8px}
+  input{font-size:20px;width:80px;padding:6px}
+  #history{text-align:left;font-size:15px;padding-left:18px}
+  small{opacity:.8}
+</style>
+</head>
+<body>
+<main>
+  <div id="status">Watch not connected</div>
+  <div id="phase">Ready</div>
+  <div id="hr">--</div>
+  <div id="target"></div>
+  <div id="advice">&nbsp;</div>
+  <div id="time">10:00</div>
+  <button id="connect">Connect watch</button>
+  <button id="start">Start workout</button>
+  <div class="row">
+    <button id="skip" disabled>Skip phase</button>
+    <button id="end" disabled>End</button>
+  </div>
+  <p><label>Max heart rate <input id="max" type="number" inputmode="numeric" min="100" max="220"></label></p>
+  <p><small>Stop if you have chest pain, dizziness or unusual shortness of breath.<br>Keep this page open and the screen on. Turn the ringer on to hear beeps.</small></p>
+  <h3>Past workouts</h3>
+  <ul id="history"></ul>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// [name, minutes, low % of max, high % of max, is hard interval]
+const PLAN = [['Warm-up', 10, 60, 70]];
+for (let i = 1; i <= 4; i++) {
+  PLAN.push([`Hard ${i} of 4`, 4, 85, 95, true]);
+  if (i < 4) PLAN.push([`Recovery ${i} of 3`, 3, 60, 70]);
+}
+PLAN.push(['Cool-down', 5, 50, 70]);
+
+let hr = null, hrAt = 0, device = null, run = null, audio = null, lock = null;
+$('max').value = load('maxHR', 162);
+$('max').onchange = () => {
+  const v = Math.min(220, Math.max(100, Math.round(+$('max').value) || 162));
+  $('max').value = v; save('maxHR', v); draw();
+};
+
+const zone = p => [Math.round($('max').value * p[2] / 100), Math.round($('max').value * p[3] / 100)];
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const fresh = () => hr && Date.now() - hrAt < 5000;
+
+function beep(times) {
+  if (!audio) return;
+  for (let i = 0; i < times; i++) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.4;
+    o.frequency.value = 880; g.gain.value = 0.6;
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.25);
+  }
+}
+
+async function subscribe() {
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService('heart_rate');
+  const ch = await service.getCharacteristic('heart_rate_measurement');
+  ch.addEventListener('characteristicvaluechanged', onHR);
+  await ch.startNotifications();
+  $('status').textContent = 'Connected: ' + (device.name || 'heart rate monitor');
+}
+
+function onHR(e) {
+  const v = e.target.value;
+  const bpm = v.getUint8(0) & 1 ? v.getUint16(1, true) : v.getUint8(1);
+  hr = bpm || null; hrAt = Date.now(); draw();
+}
+
+async function reconnect() {
+  const lost = device;
+  hr = null;
+  for (let i = 0; i < 20 && device === lost; i++) {
+    $('status').textContent = 'Connection lost. Reconnecting...';
+    try { await subscribe(); return; } catch { await new Promise(r => setTimeout(r, 3000)); }
+  }
+  $('status').textContent = 'Disconnected. Tap Connect watch.';
+}
+
+$('connect').onclick = async () => {
+  if (!navigator.bluetooth) { $('status').textContent = 'No Bluetooth here. Open this page in Bluefy.'; return; }
+  try {
+    const d = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] });
+    if (device) { device.removeEventListener('gattserverdisconnected', reconnect); device.gatt.disconnect(); }
+    device = d;
+    device.addEventListener('gattserverdisconnected', reconnect);
+    $('status').textContent = 'Connecting...';
+    await subscribe();
+  } catch (err) { $('status').textContent = 'Could not connect: ' + err.message; }
+};
+
+async function keepAwake() {
+  try { lock = await navigator.wakeLock?.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (run && !document.hidden) keepAwake(); });
+
+$('start').onclick = () => {
+  audio ??= new (window.AudioContext || window.webkitAudioContext)();
+  audio.resume();
+  const now = Date.now();
+  if (!run) {
+    run = { i: 0, left: PLAN[0][1] * 60000, last: now, paused: false, inZone: 0, hard: 0, sum: 0, n: 0, peak: 0, tick: 0 };
+    run.timer = setInterval(step, 250);
+    keepAwake(); beep(1);
+  } else {
+    step();
+    if (!run) return;
+    run.paused = !run.paused; run.last = Date.now();
+  }
+  draw();
+};
+
+// Uses elapsed wall-clock time, so the timer stays right if iOS slows the page down.
+function step() {
+  const now = Date.now();
+  let dt = now - run.last; run.last = now;
+  if (run.paused) return draw();
+  while (dt > 0 && run) {
+    const p = PLAN[run.i], used = Math.min(dt, run.left);
+    if (p[4]) {
+      run.hard += used;
+      const [lo, hi] = zone(p);
+      if (fresh() && hr >= lo && hr <= hi) run.inZone += used;
+    }
+    run.left -= used; dt -= used;
+    if (run.left <= 0) next();
+  }
+  if (run && fresh() && now - run.tick >= 1000) {
+    run.tick = now; run.sum += hr; run.n++; run.peak = Math.max(run.peak, hr);
+  }
+  draw();
+}
+
+function next() {
+  if (run.i === PLAN.length - 1) return finish();
+  run.i++; run.left = PLAN[run.i][1] * 60000;
+  beep(PLAN[run.i][4] ? 3 : 2);
+}
+
+function finish() {
+  clearInterval(run.timer);
+  if (run.hard > 0) {
+    const h = load('history', []);
+    h.unshift({ date: new Date().toLocaleDateString(), zone: Math.round(run.inZone / 1000),
+      hard: Math.round(run.hard / 1000), avg: run.n ? Math.round(run.sum / run.n) : '--', peak: run.peak || '--' });
+    save('history', h.slice(0, 50));
+  }
+  run = null; lock?.release().catch(() => {}); beep(4);
+  showHistory(); draw();
+}
+
+$('skip').onclick = () => { step(); if (run) { next(); draw(); } };
+$('end').onclick = () => { if (confirm('End this workout?') && run) finish(); };
+
+function showHistory() {
+  const h = load('history', []);
+  $('history').innerHTML = '';
+  for (const w of h) {
+    const li = document.createElement('li');
+    li.textContent = `${w.date}: ${clock(w.zone)} of ${clock(w.hard)} in zone, average ${w.avg}, peak ${w.peak}`;
+    $('history').append(li);
+  }
+  if (!h.length) $('history').textContent = 'None yet';
+}
+
+function draw() {
+  const p = PLAN[run ? run.i : 0], [lo, hi] = zone(p);
+  $('phase').textContent = run ? p[0] + (run.paused ? ' (paused)' : '') : 'Ready';
+  $('time').textContent = clock(Math.ceil((run ? run.left : p[1] * 60000) / 1000));
+  $('target').textContent = `Target ${lo}–${hi} bpm`;
+  $('hr').textContent = fresh() ? hr : '--';
+  const state = !run || !fresh() ? '' : hr < lo ? 'low' : hr > hi ? 'high' : 'in';
+  document.body.className = state;
+  $('advice').textContent = { low: p[4] ? 'Push harder' : 'Below range', in: 'In the zone', high: 'Ease off' }[state] || ' ';
+  $('start').textContent = !run ? 'Start workout' : run.paused ? 'Resume' : 'Pause';
+  $('skip').disabled = $('end').disabled = !run;
+}
+
+setInterval(draw, 1000);
+showHistory(); draw();
+</script>
+</body>
+</html>
