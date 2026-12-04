@@ -34,7 +34,7 @@ Total: 40 minutes. Max heart rate defaults to 162 bpm and can be changed in the 
 
 ## Usage
 
-1. Open the app in Bluefy.
+1. Open https://matellier.github.io/4x4/ in Bluefy.
 2. Turn on heart rate broadcasting on the watch.
 3. Tap **Connect watch** and pick the watch from the list.
 4. Check your max heart rate, then tap **Start workout**.
@@ -42,7 +42,21 @@ Total: 40 minutes. Max heart rate defaults to 162 bpm and can be changed in the 
 
 ## Hosting
 
-Planned: GitHub Pages from this repository's `main` branch.
+The app is published with GitHub Pages from the root of the `main` branch:
+
+**https://matellier.github.io/4x4/**
+
+Open this address in Bluefy. Use the github.io address, not the github.com page for the repository or for `index.html`.
+
+A public repository does not publish the site by itself. Pages has to be turned on once:
+
+1. On github.com, open the repository and click **Settings**.
+2. In the left sidebar, under "Code and automation", click **Pages**.
+3. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
+4. Under **Branch**, choose **main** and **/ (root)**, then click **Save**.
+5. After a minute or two, the page shows "Your site is live at…".
+
+After each push to `main`, the site updates within a few minutes.
 
 ## Development
 
