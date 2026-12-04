@@ -10,12 +10,12 @@ Everything lives in one file, `index.html` (HTML, CSS and JavaScript, no build s
 
 | # | Phase | Length | Target (% of max HR) | Counts as hard |
 |---|---|---|---|---|
-| 1 | Warm-up | 10 min | 60–70 | no |
+| 1 | Warm-up | 5 min | 60–70 | no |
 | 2, 4, 6, 8 | Hard 1–4 of 4 | 4 min each | 85–95 | yes |
 | 3, 5, 7 | Recovery 1–3 of 3 | 3 min each | 60–70 | no |
 | 9 | Cool-down | 5 min | 50–70 | no |
 
-Total 40 minutes. The plan is fixed in code; there is no setting to change it.
+Total 35 minutes. The plan is fixed in code; there is no setting to change it.
 
 ### 1.2 Max heart rate
 
@@ -73,12 +73,12 @@ Total 40 minutes. The plan is fixed in code; there is no setting to change it.
 
 ## 2. Goals for the first gym test
 
-The app has only been run with a simulated watch and clock. The first gym session should answer one question: **can a full 40-minute 4x4 workout be done with this app as the only timer, without touching the phone except to start it?**
+The app has only been run with a simulated watch and clock. The first gym session should answer one question: **can a full 35-minute 4x4 workout be done with this app as the only timer, without touching the phone except to start it?**
 
 Concretely, the test passes if:
 
 1. The watch connects from Bluefy and live bpm shows within a few seconds.
-2. The phase countdowns match a separate stopwatch to within a few seconds over the whole 40 minutes.
+2. The phase countdowns match a separate stopwatch to within a few seconds over the whole 35 minutes.
 3. Beeps are heard at every phase change over gym noise (or the gap is recorded).
 4. The screen stays on for the whole workout, or, if it locks, the timer and phase are correct when it is unlocked.
 5. A deliberate Bluetooth dropout recovers on its own, and the workout carries on.
@@ -112,8 +112,8 @@ Before leaving: phone charged, ringer on (silent switch off), volume up, Bluefy 
 
 ### 4.2 Interval timing
 
-- [ ] **Start workout** gives 1 beep and a 10:00 warm-up countdown.
-- [ ] Each phase change happens at the right time against the second timer (note any drift at 10, 24, 40 min).
+- [ ] **Start workout** gives 1 beep and a 5:00 warm-up countdown.
+- [ ] Each phase change happens at the right time against the second timer (note any drift at 5, 19, 35 min).
 - [ ] Beep counts are right: 3 at each hard interval, 2 at each recovery and at cool-down, 4 at the end.
 - [ ] Beeps are loud enough to hear in the gym.
 - [ ] **Pause** stops the countdown; **Resume** continues from the same time.
@@ -152,7 +152,7 @@ Before leaving: phone charged, ringer on (silent switch off), volume up, Bluefy 
 7. **Reconnect duration.** Retries are 3 s apart, but a single connection attempt may itself take longer, so the real total time before giving up is unknown. Is 20 attempts the right limit?
 8. **Duplicate listeners on reconnect.** Each successful reconnect adds another listener to the heart rate characteristic. It is unclear whether Bluefy returns a new characteristic object each time (harmless) or the same one (readings handled more than once). Does this have any visible effect?
 9. **Reconnect after "Disconnected".** Once retries give up, does the Bluefy picker show and connect the same watch again mid-workout without reloading the page?
-10. **Which watch modes work.** The app was developed with one watch in its heart rate broadcast mode. Does broadcast mode stay on for a full 40 minutes, or does the watch stop it on its own?
+10. **Which watch modes work.** The app was developed with one watch in its heart rate broadcast mode. Does broadcast mode stay on for a full 35 minutes, or does the watch stop it on its own?
 11. **History average and peak.** These include warm-up, recovery and cool-down. Is that what should be recorded, or should they cover hard intervals only?
 12. **Short or skipped workouts.** Ending in the warm-up saves nothing; skipping phases still saves an entry if any hard time was run. Is that the wanted rule?
 13. **Changing max heart rate mid-workout.** Zones update immediately, which changes time-in-zone counting part way through. Should the input be locked during a workout?

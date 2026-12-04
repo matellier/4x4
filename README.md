@@ -19,12 +19,12 @@ Norwegian 4x4 interval timer with live Bluetooth heart rate, target zones and wo
 
 | Phase | Duration | Target (% of max HR) |
 |---|---|---|
-| Warm-up | 10 min | 60–70 |
+| Warm-up | 5 min | 60–70 |
 | Hard intervals | 4 × 4 min | 85–95 |
 | Recovery (between hard intervals) | 3 × 3 min | 60–70 |
 | Cool-down | 5 min | 50–70 |
 
-Total: 40 minutes. Max heart rate defaults to 162 bpm and can be changed in the app (100–220). The value is saved in the browser.
+Total: 35 minutes. Max heart rate defaults to 162 bpm and can be changed in the app (100–220). The value is saved in the browser.
 
 ## Requirements
 
