@@ -27,7 +27,7 @@
   <div id="hr">--</div>
   <div id="target"></div>
   <div id="advice">&nbsp;</div>
-  <div id="time">10:00</div>
+  <div id="time">5:00</div>
   <button id="connect">Connect watch</button>
   <button id="start">Start workout</button>
   <div class="row">
@@ -45,7 +45,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 // [name, minutes, low % of max, high % of max, is hard interval]
-const PLAN = [['Warm-up', 10, 60, 70]];
+const PLAN = [['Warm-up', 5, 60, 70]];
 for (let i = 1; i <= 4; i++) {
   PLAN.push([`Hard ${i} of 4`, 4, 85, 95, true]);
   if (i < 4) PLAN.push([`Recovery ${i} of 3`, 3, 60, 70]);
